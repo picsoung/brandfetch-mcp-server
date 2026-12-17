@@ -46,6 +46,9 @@ OAUTH_SERVER_URL = os.environ.get("OAUTH_SERVER_URL", "https://developers.brandf
 # ChatGPT app-directory domain verification: OpenAI fetches this token as
 # plain text from the MCP hostname when the app submission is verified.
 OPENAI_APPS_CHALLENGE_PATH = "/.well-known/openai-apps-challenge"
+# MCP server card: lets directories that crawl /.well-known (integrations.sh,
+# and the clients that search it) discover the server, its transport and auth.
+MCP_SERVER_CARD_PATH = "/.well-known/mcp/server-card.json"
 OPENAI_APPS_CHALLENGE_TOKEN = os.environ.get(
     "OPENAI_APPS_CHALLENGE_TOKEN", "-qsACEI40uzqlyRXQfW41QCa_V06Xg52aRdsdbmK9fA"
 )
@@ -2131,6 +2134,26 @@ async def openai_apps_challenge(request: Request):
     return PlainTextResponse(OPENAI_APPS_CHALLENGE_TOKEN)
 
 
+async def mcp_server_card(request: Request):
+    return JSONResponse(
+        {
+            "name": "io.brandfetch/brandfetch",
+            "title": "Brandfetch",
+            "version": SERVER_VERSION,
+            "description": (
+                "Search brands and get their logos, colors, fonts and company data, "
+                "brand context and transaction enrichment."
+            ),
+            "url": f"{MCP_BASE_URL}/mcp",
+            "transport": "streamable-http",
+            "authentication": {"type": "oauth2", "authorization_server": OAUTH_SERVER_URL},
+            "documentation": "https://docs.brandfetch.com/mcp/overview",
+            "repository": "https://github.com/Brandfetch/brandfetch-mcp-server",
+        },
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
 async def oauth_protected_resource(request: Request):
     return JSONResponse(
         {
@@ -2166,6 +2189,7 @@ if os.environ.get("MCP_DEBUG_RPC"):
     app.add_middleware(RpcMethodLogMiddleware)
 app.routes.append(Route("/health", health))
 app.routes.append(Route(OPENAI_APPS_CHALLENGE_PATH, openai_apps_challenge))
+app.routes.append(Route(MCP_SERVER_CARD_PATH, mcp_server_card))
 if OAUTH_DISCOVERY_ENABLED:
     app.routes.append(Route(OAUTH_PROTECTED_RESOURCE_PATH, oauth_protected_resource))
     app.routes.append(Route(f"{OAUTH_PROTECTED_RESOURCE_PATH}/mcp", oauth_protected_resource_mcp))

@@ -307,3 +307,18 @@ def test_the_401_challenge_leads_to_the_metadata_of_the_endpoint_the_client_call
     assert refusal.status_code == 401
     assert url.startswith(f"{MCP_BASE_URL}/")
     assert metadata.json()["resource"] == f"{MCP_BASE_URL}/mcp"
+
+
+def test_mcp_server_card_is_public_json():
+    from starlette.testclient import TestClient
+
+    from src.main import MCP_BASE_URL, MCP_SERVER_CARD_PATH, SERVER_VERSION, app
+
+    response = TestClient(app).get(MCP_SERVER_CARD_PATH)
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("application/json")
+    assert "public" in response.headers["cache-control"]
+    card = response.json()
+    assert card["url"] == f"{MCP_BASE_URL}/mcp"
+    assert card["version"] == SERVER_VERSION
+    assert card["authentication"]["type"] == "oauth2"
